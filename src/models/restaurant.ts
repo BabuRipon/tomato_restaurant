@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document } from "mongoose";
 
-interface IRestaurantTypes extends Document {
+export interface IRestaurantTypes extends Document {
     name: string;
     description?:string;
     image: string;
