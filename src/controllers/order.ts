@@ -25,7 +25,7 @@ export const createOrder = TryCatch(async (req: AuthenticateRequest, res)=>{
 
     const address = await Address.findOne({
         _id: addressId,
-        user: user._id
+        userId: user._id
     });
 
     if(!address){
@@ -75,12 +75,46 @@ export const createOrder = TryCatch(async (req: AuthenticateRequest, res)=>{
             quantity: cartItem.quantity
         }
     })
+    // haversine algo to find distance using lat/long start here
+    const toRad = (value: number): number => {
+       return (value * Math.PI) / 180;
+    };
 
-    const distance = 1;
+    const getDistanceKm = (
+        userLat: number,
+        userLng: number,
+        restaurantLat: number,
+        restaurantLng: number
+    ): number => {
+        const lat1 = toRad(userLat);
+        const lng1 = toRad(userLng);
+        const lat2 = toRad(restaurantLat);
+        const lng2 = toRad(restaurantLng);
+
+        const dLat = lat2 - lat1;
+        const dLng = lng2 - lng1;
+
+        const a =
+            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1) * Math.cos(lat2) *
+            Math.sin(dLng / 2) * Math.sin(dLng / 2);
+
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        const R = 6371;
+        const distance = R * c;
+        return distance;
+    }
+    // haversine algo to find distance using lat/long ends here
+    const distance = getDistanceKm(
+        address.location.coordinates[1],
+        address.location.coordinates[0],
+        restaurant.autoLocation.coordinates[1],
+        restaurant.autoLocation.coordinates[0],
+    );
 
     const deliveryFee = subtotal<250 ? 40 : 0;
-    const platfromFee = 7;
-    const totalAmount = subtotal+deliveryFee+platfromFee;
+    const platformFee = 7;
+    const totalAmount = subtotal+deliveryFee+platformFee;
     const expiresAt = new Date(Date.now()+15*60*1000);
     const riderAmount = Math.ceil(distance)*17;
     const [longitude, latitude] = address.location.coordinates;
@@ -92,7 +126,7 @@ export const createOrder = TryCatch(async (req: AuthenticateRequest, res)=>{
         items: orderItem,
         subtotal,
         deliveryFee,
-        platfromFee,
+        platformFee,
         totalAmount,
         addressId: address._id.toString(),
         deliveryAddress: {

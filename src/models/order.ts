@@ -17,7 +17,7 @@ interface IOrderTypes extends Document {
     }[],
     subtotal: number,
     deliveryFee: number,
-    platfromFee: number,
+    platformFee: number,
     totalAmount: number,
     addressId: string,
     deliveryAddress: {
@@ -83,7 +83,7 @@ const orderSchema = new Schema<IOrderTypes>({
     }],
     subtotal: Number,
     deliveryFee: Number,
-    platfromFee: Number,
+    platformFee: Number,
     totalAmount: Number,
     addressId: {
         type: String,
