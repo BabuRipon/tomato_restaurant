@@ -5,6 +5,7 @@ import Cart, { IcartTypes } from "../models/cart.js";
 import { IMenuItem } from "../models/menuItems.js";
 import Restaurant, {IRestaurantTypes} from "../models/restaurant.js";
 import Order from '../models/order.js';
+import axios from 'axios';
 
 
 export const createOrder = TryCatch(async (req: AuthenticateRequest, res)=>{
@@ -177,4 +178,149 @@ export const fetchOrderForPayment = TryCatch(async (req, res) => {
         amount: order.totalAmount,
         currency: 'INR'
     })
+})
+
+export const fetchOrdersForRestaurant = TryCatch(async (req:AuthenticateRequest, res) => {
+    const user = req.user;
+    const {restaurantId} = req.params;
+
+    if(!user){
+        return res.status(401).json({
+            message: 'Unauthorized'
+        })
+    }
+
+    if(!restaurantId){
+        return res.status(404).json({
+            message: 'restaurantId is required.'
+        })
+    }
+
+    const limit = req.query.limit ? Number(req.query.limit) : 0;
+    const orders = await Order.find({restaurantId, paymentStatus: 'paid'})
+                               .sort({createdAt: -1})
+                               .limit(limit)
+                            
+    res.status(200).json({
+        success: true,
+        count: orders.length,
+        orders
+    })
+});
+
+const ALLOWDED_STATUSES = ['accepted', 'preparing', 'ready_for_ride'] as const;
+
+export const updateOrderStatus = TryCatch(async (req:AuthenticateRequest, res) => {
+    const user = req.user;
+    const {orderId} = req.params;
+    const {status} = req.body;
+    if(!user){
+        return res.status(401).json({
+            message: 'Unauthorized'
+        })
+    }
+    if(!ALLOWDED_STATUSES.includes(status)){
+        return res.status(400).json({
+            message: 'invalid order status.'
+        })
+    }
+
+    if(!orderId){
+        return res.status(404).json({
+            message: 'orderId is required.'
+        })
+    }
+
+    const order = await Order.findOne({_id:orderId});
+
+    if(!order){
+        return res.status(404).json({
+            message: `No order found with this id`
+        })
+    }
+
+    if(order.paymentStatus!=='paid'){
+        return res.status(400).json({
+            message: 'Order is not paid.'
+        })
+    }
+
+    const restaurant = await Restaurant.findOne({
+        _id: order.restaurantId
+    })
+
+    if(!restaurant){
+        return res.status(404).json({
+            message: 'No restaurant found for this order.'
+        })
+    }
+
+    if(restaurant.ownerId !== user._id.toString()){
+        return res.status(401).json({
+            message: 'You are not allowed to update this order.'
+        })
+    }
+
+    order.status=status;
+    await order.save();
+
+    await axios.post(`${process.env.REALTIME_SERVICE}/api/v1/internal/emit`,{
+        event: 'order:update',
+        room: `user:${order.userId}`,
+        payload: {
+            orderId: order._id,
+            status: order.status
+        }
+    },{
+        headers:{
+            'x-internal-key': process.env.INTERNAL_SERVICE_KEY
+        }
+    })
+
+    // rider assign here
+
+    res.status(201).json({
+        message: 'order status updated successfully.',
+        order
+    })
+})
+
+export const getMyOrders = TryCatch(async (req: AuthenticateRequest, res)=>{
+    if(!req.user){
+        return res.status(401).json({
+            message: 'Unauthorized'
+        })
+    }
+
+    const orders = await Order.find({
+        userId: req.user._id.toString(),
+        paymentStatus: 'paid'
+    }).sort({createdAt: -1})
+
+    res.status(200).json({orders});
+})
+
+export const fetchSingleOrder = TryCatch(async (req:AuthenticateRequest, res)=>{
+    if(!req.user){
+        return res.status(401).json({
+            message: 'Unauthorized'
+        })
+    }
+
+    const {id} = req.params;
+    const order = await Order.findById(id);
+
+    if(!order){
+        return res.status(404).json({
+            message: 'order not found.'
+        })
+    }
+
+    if(order.userId !== req.user._id.toString()){
+        return res.status(401).json({
+            message: 'You are not allowed to view this order.'
+        })
+    }
+
+    res.status(200).json(order);
 })
