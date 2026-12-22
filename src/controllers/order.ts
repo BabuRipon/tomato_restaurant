@@ -344,6 +344,13 @@ export const assignRiderToOrder = TryCatch(async (req, res) => {
 
     const {orderId, riderId, riderName, riderPhone} = req.body;
 
+    const orderAvailable = await Order.findOne({riderId, status: {$ne: 'delivered'}});
+
+    if(orderAvailable){
+        return res.status(400).json({
+            message: 'You already have an order.'
+        })
+    }
     const order = await Order.findOne({
         _id: orderId
     })
@@ -377,7 +384,7 @@ export const assignRiderToOrder = TryCatch(async (req, res) => {
 
     await axios.post(`${process.env.REALTIME_SERVICE}/api/v1/internal/emit`,{
         event: 'order:rider_assigned',
-        room: `restaurant:${order.restaurantId}`,
+        room: `restaurantId:${order.restaurantId}`,
         payload: updatedOrder
     },{
         headers:{
@@ -448,7 +455,7 @@ export const updateOrderStatusRider = TryCatch(async (req, res) => {
 
         await axios.post(`${process.env.REALTIME_SERVICE}/api/v1/internal/emit`,{
             event: 'order:rider_assigned',
-            room: `restaurant:${order.restaurantId}`,
+            room: `restaurantId:${order.restaurantId}`,
             payload: order
         },{
             headers:{
@@ -477,7 +484,7 @@ export const updateOrderStatusRider = TryCatch(async (req, res) => {
 
         await axios.post(`${process.env.REALTIME_SERVICE}/api/v1/internal/emit`,{
             event: 'order:rider_assigned',
-            room: `restaurant:${order.restaurantId}`,
+            room: `restaurantId:${order.restaurantId}`,
             payload: order
         },{
             headers:{
