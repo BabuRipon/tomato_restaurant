@@ -195,7 +195,7 @@ export const getNearbyRestaurant = TryCatch(async (req: AuthenticateRequest, res
     }
     
     const query: any = {
-        isVerified: false
+        isVerified: true
     }
 
     if(search && typeof search === 'string'){
